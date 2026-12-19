@@ -121,23 +121,28 @@
         <Button x:Name="MaximizeWindow" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
         <Button x:Name="CloseWindow" Style="{StaticResource CaptionButton}" Content="&#xE8BB;" ToolTip="Close" AutomationProperties.Name="Close" Tag="Close"/>
       </StackPanel>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <StackPanel x:Name="HeaderBrand" Orientation="Horizontal" VerticalAlignment="Center">
         <Ellipse Fill="White" Width="8" Height="8" Margin="0,0,10,0"/>
         <TextBlock Text="Rare Organizer" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
         <StackPanel x:Name="InfoTools" Orientation="Horizontal" Margin="16,0,0,0">
           <ToggleButton x:Name="InfoButton" Style="{StaticResource InfoToggle}" Content="i"
                         ToolTip="About Rare Organizer" AutomationProperties.Name="About Rare Organizer"/>
-          <Popup Placement="Bottom" PlacementTarget="{Binding ElementName=InfoButton}" HorizontalOffset="-22" VerticalOffset="7"
+          <Popup Placement="Bottom" PlacementTarget="{Binding ElementName=HeaderBrand}" HorizontalOffset="-7" VerticalOffset="7"
                  AllowsTransparency="True" StaysOpen="False" IsOpen="{Binding IsChecked, ElementName=InfoButton, Mode=TwoWay}">
-            <Border Background="#181818" BorderBrush="#333333" BorderThickness="1" CornerRadius="13" Padding="13"
-                    Width="230" TextElement.Foreground="White">
+            <Border Background="White" BorderBrush="#E4E4E4" BorderThickness="1" CornerRadius="15" Padding="13"
+                    Width="265" TextElement.Foreground="#111111">
               <StackPanel>
                 <DockPanel Margin="0,0,0,11">
-                  <TextBlock x:Name="VersionLabel" DockPanel.Dock="Right" FontSize="11" Foreground="#BBBBBB"/>
+                  <TextBlock x:Name="VersionLabel" DockPanel.Dock="Right" FontSize="11" Foreground="#666666"/>
                   <TextBlock Text="Rare Organizer" FontWeight="Bold"/>
                 </DockPanel>
-                <Button x:Name="CheckUpdates" Content="Check for updates"/>
-                <TextBlock x:Name="UpdateMessage" Foreground="#C8C8C8" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Button x:Name="CheckUpdates" Content="Check for updates" Padding="6,6"/>
+                  <Button x:Name="Uninstall" Grid.Column="2" Content="Uninstall" Padding="8,6" Background="#EEEEEE"
+                          BorderBrush="#EEEEEE" Foreground="#111111"/>
+                </Grid>
+                <TextBlock x:Name="UpdateMessage" Foreground="#555555" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
               </StackPanel>
             </Border>
           </Popup>

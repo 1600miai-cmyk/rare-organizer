@@ -78,7 +78,10 @@ namespace RareOrganizer
             Control<Button>("AddFolder").Click += (sender, args) => AddFolder();
             Control<Button>("SortExisting").Click += (sender, args) => QueueExisting();
             Control<Button>("CheckUpdates").Click += CheckUpdates;
-            Control<TextBlock>("VersionLabel").Text = "v" + Updates.CurrentVersion;
+            Control<TextBlock>("VersionLabel").Text = "Version " + Updates.CurrentVersion;
+            var uninstall = Control<Button>("Uninstall");
+            uninstall.IsEnabled = InstalledUninstaller() != null;
+            uninstall.Click += (sender, args) => OpenUninstaller();
             var startup = Control<CheckBox>("Startup");
             using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
                 startup.IsChecked = run != null && run.GetValue(RunName) != null;
@@ -299,8 +302,7 @@ namespace RareOrganizer
             var button = Control<Button>("CheckUpdates");
             button.IsEnabled = !updating;
             button.Content = availableUpdate == null ? "Check for updates" : "Install v" + availableUpdate.Version;
-            button.Background = availableUpdate == null ? Brush(23) : Brushes.White;
-            button.Foreground = availableUpdate == null ? Brushes.White : Brushes.Black;
+            Control<Button>("Uninstall").IsEnabled = !updating && InstalledUninstaller() != null;
         }
 
         private async void CheckUpdates(object sender, RoutedEventArgs args)
@@ -351,6 +353,34 @@ namespace RareOrganizer
             var label = Control<TextBlock>("UpdateMessage");
             label.Text = message;
             label.Visibility = Visibility.Visible;
+        }
+
+        private static string InstalledUninstaller()
+        {
+            const string keyName = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RareOrganizer";
+            using (var key = Registry.CurrentUser.OpenSubKey(keyName))
+            {
+                string folder = key == null ? null : key.GetValue("InstallLocation") as string;
+                string appFolder = Path.GetDirectoryName(Worker.Executable);
+                if (String.IsNullOrWhiteSpace(folder) || !Settings.SamePath(folder, appFolder)) return null;
+                string program = Path.Combine(appFolder, "RareUninstall.exe");
+                return File.Exists(program) ? program : null;
+            }
+        }
+
+        private void OpenUninstaller()
+        {
+            string program = InstalledUninstaller();
+            if (program == null) return;
+            try
+            {
+                using (var process = Process.Start(new ProcessStartInfo(program) { UseShellExecute = false }))
+                    if (process == null) throw new IOException("Couldn't open the uninstaller.");
+            }
+            catch (Exception error)
+            {
+                if (!quitting) UpdateMessage("Couldn't open the uninstaller: " + error.Message);
+            }
         }
 
         private static Brush Brush(byte level)
