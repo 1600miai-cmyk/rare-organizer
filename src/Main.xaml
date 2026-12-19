@@ -176,6 +176,22 @@
       <TextBlock x:Name="Footer" Text="Closing this window keeps sorting in the system tray." Foreground="#AAAAAA"
                  FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
     </DockPanel>
+    <Border x:Name="SortQuestion" Grid.Row="1" Grid.RowSpan="2" Margin="-20,0,-20,-16" CornerRadius="0,0,8,8" Background="#CC000000"
+            Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+      <Border Background="#0D0D0D" BorderBrush="#2A2A2A" BorderThickness="1" CornerRadius="16" Padding="30,28" Width="440"
+              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,56">
+        <StackPanel>
+          <TextBlock Text="Sort existing files?" FontSize="30" FontWeight="Bold"/>
+          <TextBlock x:Name="SortQuestionText" FontSize="15" Margin="1,10,0,24" Foreground="#9A9A9A" TextWrapping="Wrap"
+                     MaxHeight="160" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Assertive"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="ConfirmSort" Content="Sort files" Background="White" BorderBrush="White" Foreground="Black"
+                    FontSize="14" Padding="20,7" Margin="0,0,8,0"/>
+            <Button x:Name="CancelSort" Content="Cancel" FontSize="14" Padding="20,7"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
   </Grid>
   </Border>
 </Window>

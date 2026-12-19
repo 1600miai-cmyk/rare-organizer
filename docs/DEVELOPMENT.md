@@ -7,7 +7,7 @@ Rare Organizer trie les nouveaux fichiers dans les sous-dossiers des emplacement
 1. Installe l’app avec le fichier `RareOrganizer-Setup-<version>.exe` de la release GitHub.
 2. Active **Downloads**, **Desktop**, **Videos** ou un autre emplacement. **Add folder** permet de choisir un dossier supplémentaire.
 3. Dépose ou télécharge des fichiers. Après quelques secondes de stabilité, chaque fichier rejoint un sous-dossier de son emplacement d’origine.
-4. Décoche un emplacement pour arrêter son tri. **Sort existing files** applique le tri aux fichiers déjà présents dans les emplacements actifs.
+4. Décoche un emplacement pour arrêter son tri. **Sort existing files** applique le tri aux fichiers déjà présents dans les emplacements actifs. Une fenêtre dans le style de l’app demande d’abord confirmation.
 
 Fermer ou réduire la fenêtre libère le processus de l’interface. Le moteur de tri continue dans la zone de notification. **Start with Windows** démarre le moteur à l’ouverture de la session. Utilise **Quit** dans le menu de l’icône pour l’arrêter.
 

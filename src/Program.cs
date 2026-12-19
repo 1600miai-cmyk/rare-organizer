@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shell;
@@ -15,8 +16,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Rare Organizer")]
 [assembly: AssemblyDescription("Sort new files automatically.")]
 [assembly: AssemblyProduct("Rare Organizer")]
-[assembly: AssemblyVersion("1.3.2.0")]
-[assembly: AssemblyFileVersion("1.3.2.0")]
+[assembly: AssemblyVersion("1.3.3.0")]
+[assembly: AssemblyFileVersion("1.3.3.0")]
 
 namespace RareOrganizer
 {
@@ -76,7 +77,8 @@ namespace RareOrganizer
                     DwmSetWindowAttribute(handle, 19, ref dark, sizeof(int));
             };
             Control<Button>("AddFolder").Click += (sender, args) => AddFolder();
-            Control<Button>("SortExisting").Click += (sender, args) => QueueExisting();
+            Control<Button>("SortExisting").Click += (sender, args) => AskToSort();
+            SetupSortQuestion();
             Control<Button>("CheckUpdates").Click += CheckUpdates;
             Control<TextBlock>("VersionLabel").Text = "Version " + Updates.CurrentVersion;
             var uninstall = Control<Button>("Uninstall");
@@ -198,12 +200,41 @@ namespace RareOrganizer
             RefreshFolders();
         }
 
+        private void SetupSortQuestion()
+        {
+            var question = Control<Border>("SortQuestion");
+            Control<Button>("ConfirmSort").Click += (sender, args) =>
+            {
+                CloseSortQuestion();
+                QueueExisting();
+            };
+            Control<Button>("CancelSort").Click += (sender, args) => CloseSortQuestion();
+            question.PreviewKeyDown += (sender, args) =>
+            {
+                if (args.Key != Key.Escape) return;
+                CloseSortQuestion();
+                args.Handled = true;
+            };
+        }
+
+        private void AskToSort()
+        {
+            var names = settings.Locations.Where(item => item.Enabled).Select(item => item.Name).ToList();
+            if (names.Count == 0) return;
+            Control<TextBlock>("SortQuestionText").Text =
+                "Files already in these folders move into category subfolders: " + String.Join(", ", names) + ".";
+            Control<Border>("SortQuestion").Visibility = Visibility.Visible;
+            Control<Button>("CancelSort").Focus();       // Enter never moves files by accident
+        }
+
+        private void CloseSortQuestion()
+        {
+            Control<Border>("SortQuestion").Visibility = Visibility.Collapsed;
+            Control<Button>("SortExisting").Focus();
+        }
+
         private void QueueExisting()
         {
-            if (!settings.Locations.Any(item => item.Enabled)) return;
-            if (MessageBox.Show(window,
-                "Move the files already in the selected folders into category subfolders?", "Sort existing files",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Footer.Text = Worker.Send(Worker.SortExisting) ? "Existing files queued in the selected folders."
                 : "The background organizer is unavailable.";
         }
