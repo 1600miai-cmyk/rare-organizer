@@ -85,7 +85,7 @@ namespace RareOrganizer
             var startup = Control<CheckBox>("Startup");
             using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
                 startup.IsChecked = run != null && run.GetValue(RunName) != null;
-            startup.Click += (sender, args) => SetStartup(startup);
+            OnChange(startup, () => SetStartup(startup));
 
             RefreshFolders();
             if (lastError != null) Footer.Text = lastError;
@@ -140,6 +140,21 @@ namespace RareOrganizer
         private T Control<T>(string name) where T : class
         {
             return (T)window.FindName(name);
+        }
+
+        // Click is not raised when Narrator or another accessibility tool flips a switch.
+        private static void OnChange(CheckBox box, Action changed)
+        {
+            bool handling = false;               // putting the switch back after an error is not a new change
+            RoutedEventHandler handler = (sender, args) =>
+            {
+                if (handling) return;
+                handling = true;
+                try { changed(); }
+                finally { handling = false; }
+            };
+            box.Checked += handler;
+            box.Unchecked += handler;
         }
 
         private void SetStartup(CheckBox startup)
@@ -240,13 +255,13 @@ namespace RareOrganizer
                 Margin = new Thickness(9, 0, 0, 0)
             };
             AutomationProperties.SetName(toggle, "Watch " + location.Name);
-            toggle.Click += (sender, args) =>
+            OnChange(toggle, () =>
             {
                 bool prior = location.Enabled;
                 location.Enabled = toggle.IsChecked == true;
                 if (!Save()) toggle.IsChecked = location.Enabled = prior;
                 UpdateStatus();
-            };
+            });
             DockPanel.SetDock(toggle, Dock.Right);
             row.Children.Add(toggle);
 
