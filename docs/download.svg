@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="120" viewBox="0 0 520 120" role="img" aria-label="Download for Windows">
+  <rect x="1.5" y="1.5" width="517" height="117" rx="58.5" fill="#000" stroke="#3a3a3a" stroke-width="3"/>
+  <g transform="translate(37)">
+  <path d="M92 34v38m-17-16 17 17 17-17M72 88h40" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#fff">
+    <text x="144" y="66" font-size="46" font-weight="700">Download</text>
+    <text x="146" y="93" font-size="20" fill="#9a9a9a">Free · Windows 10 and 11</text>
+  </g>
+  </g>
+</svg>

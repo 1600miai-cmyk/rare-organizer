@@ -1,0 +1,70 @@
+# Rare Organizer
+
+Rare Organizer trie les nouveaux fichiers dans les sous-dossiers des emplacements que tu actives sur Windows 10 et Windows 11. L’interface est en anglais, comme Rare Sniffer et Rare Cutter.
+
+## Utilisation
+
+1. Installe l’app avec le fichier `RareOrganizer-Setup-<version>.exe` de la release GitHub.
+2. Active **Downloads**, **Desktop**, **Videos** ou un autre emplacement. **Add folder** permet de choisir un dossier supplémentaire.
+3. Dépose ou télécharge des fichiers. Après quelques secondes de stabilité, chaque fichier rejoint un sous-dossier de son emplacement d’origine.
+4. Décoche un emplacement pour arrêter son tri. **Sort existing files** applique le tri aux fichiers déjà présents dans les emplacements actifs.
+
+Fermer la fenêtre laisse l’app dans la zone de notification. **Start with Windows** démarre l’app en arrière-plan à l’ouverture de la session. Utilise **Quit** dans le menu de l’icône pour l’arrêter.
+
+**Check for updates** vérifie les releases de `1600miai-cmyk/rare-organizer`. Quand une version est proposée, **Install v…** vérifie la taille et le SHA-256 de l’installeur GitHub avant de l’exécuter. L’app installée se rouvre ensuite avec tes réglages.
+
+| Fichiers | Destination |
+| --- | --- |
+| Photos et images | Images |
+| Musique et sons | Audio |
+| Vidéos | Vidéos |
+| Documents et tableaux | Documents |
+| ZIP | Zip |
+| Autres archives | Archives |
+| MSI, MSIX et EXE identifiés comme installateurs | Installeur |
+| Autres exécutables | .exe |
+| Extensions non répertoriées | Sous-dossier portant l’extension |
+| Fichiers sans extension | Sans extension |
+
+L’app réutilise les sous-dossiers existants et renomme les doublons avec un suffixe comme ` (2)`. Elle traite les fichiers directement présents dans chaque emplacement sélectionné. Elle laisse de côté les fichiers système, masqués, les liens de système de fichiers et les fichiers temporaires de téléchargement. Pour les `.exe`, elle reconnaît les installateurs à partir du nom et de la description Windows du fichier. Un installeur sans indice distinctif peut finir dans `.exe`.
+
+## Compilation
+
+Sous Windows, `.\build.ps1` produit `bin\RareOrganizer.exe` avec le compilateur du .NET Framework. Le programme utilise les notifications de fichiers de Windows et charge la fenêtre à la demande.
+
+`.\build-installer.ps1 -Compiler C:\chemin\vers\makensis.exe -LauncherSource C:\chemin\vers\rare-launcher` produit l’installeur avec la fenêtre commune Rare et `SHA256SUMS.txt` dans `bin`. L’installeur et le désinstalleur acceptent `/S` et fonctionnent avec les droits de l’utilisateur.
+
+Pour publier une mise à jour, augmente la version dans `src/Program.cs`, compile l’installeur, puis crée une release GitHub avec le tag `vX.Y.Z` et joins `RareOrganizer-Setup-X.Y.Z.exe` et `SHA256SUMS.txt`.
+
+## Intégration dans Rare Launcher
+
+Pour afficher l’app dans Rare Launcher, ajouter cette entrée au tableau `apps` de son catalogue.
+
+~~~json
+{
+  "id": "rare-organizer",
+  "name": "Rare Organizer",
+  "tagline": "Sort new files automatically.",
+  "repo": "rare-organizer",
+  "installer": "RareOrganizer-Setup-{version}.exe",
+  "type": "nsis",
+  "uninstallKey": "RareOrganizer",
+  "exe": "RareOrganizer.exe"
+}
+~~~
+
+Copier `design/rare-organizer.png` dans `icons/rare-organizer.png` côté launcher. Pour utiliser son script de publication, ajouter cette entrée dans `tools/projects.json`.
+
+~~~json
+"rare-organizer": {
+  "title": "Rare Organizer",
+  "repo": "rare-organizer",
+  "versionFile": "src/Program.cs",
+  "versionPattern": "AssemblyVersion\\(\"(\\d+\\.\\d+\\.\\d+)\\.0\"\\)",
+  "build": ["./build-installer.ps1 -EngineOnly"],
+  "icon": "design/RareOrganizer.ico",
+  "output": "bin",
+  "installer": "RareOrganizer-Setup-{version}.exe",
+  "extras": []
+}
+~~~
