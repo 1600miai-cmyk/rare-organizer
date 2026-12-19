@@ -11,7 +11,7 @@ Rare Organizer trie les nouveaux fichiers dans les sous-dossiers des emplacement
 
 Fermer ou réduire la fenêtre libère le processus de l’interface. Le moteur de tri continue dans la zone de notification. **Start with Windows** démarre le moteur à l’ouverture de la session. Utilise **Quit** dans le menu de l’icône pour l’arrêter.
 
-**Check for updates** vérifie les releases de `1600miai-cmyk/rare-organizer`. Quand une version est proposée, **Install v…** vérifie la taille et le SHA-256 de l’installeur GitHub avant de l’exécuter. L’app installée se rouvre ensuite avec tes réglages.
+Le bouton **i** à côté du nom ouvre le menu **Check for updates**, qui vérifie les releases de `1600miai-cmyk/rare-organizer`. Quand une version est proposée, **Install v…** vérifie la taille et le SHA-256 de l’installeur GitHub avant de l’exécuter. L’app installée se rouvre ensuite avec tes réglages.
 
 | Fichiers | Destination |
 | --- | --- |
@@ -38,6 +38,12 @@ Sous Windows, `.\build.ps1` produit `bin\RareOrganizer.exe` avec le compilateur 
 `.\build-installer.ps1 -Compiler C:\chemin\vers\makensis.exe -LauncherSource C:\chemin\vers\rare-launcher` produit l’installeur avec la fenêtre commune Rare et `SHA256SUMS.txt` dans `bin`. L’installeur et le désinstalleur acceptent `/S` et fonctionnent avec les droits de l’utilisateur.
 
 Pour publier une mise à jour, augmente la version dans `src/Program.cs`, compile l’installeur, puis crée une release GitHub avec le tag `vX.Y.Z` et joins `RareOrganizer-Setup-X.Y.Z.exe` et `SHA256SUMS.txt`.
+
+## Vérification
+
+Les cibles desktop sont Windows 10 22H2 et Windows 11, en 64 bits. `.\tests\run.ps1` vérifie le tri, les dossiers existants, les paires OBJ et MTL, les téléchargements partiels, la planification du moteur et les métadonnées de mise à jour.
+
+Le workflow GitHub exécute ces tests et vérifie l’installation, le démarrage en arrière-plan et la désinstallation sur Windows Server 2022 et 2025. Les tests sur les éditions desktop Windows 10 et 11 se font sur une machine ou une VM de chaque version. `.\tests\installer.ps1 -Installer <fichier.exe>` est prévu pour un profil Windows de test sans installation existante.
 
 ## Intégration dans Rare Launcher
 

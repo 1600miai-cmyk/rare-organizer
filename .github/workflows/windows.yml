@@ -1,0 +1,43 @@
+name: Windows verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Build and run regression tests
+        shell: pwsh
+        run: ./tests/run.ps1
+      - name: Build and verify the shared installer
+        shell: pwsh
+        run: |
+          $nsis = Get-Command makensis.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (!$nsis) {
+            $nsis = Join-Path "${env:ProgramFiles(x86)}" 'NSIS/makensis.exe'
+          }
+          if (!(Test-Path -LiteralPath $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw 'NSIS installation failed.' }
+          }
+          $launcher = Join-Path $env:RUNNER_TEMP 'rare-launcher'
+          git clone --no-checkout https://github.com/1600miai-cmyk/rare-launcher.git $launcher
+          if ($LASTEXITCODE) { throw 'Shared launcher checkout failed.' }
+          git -C $launcher checkout --detach bd92a82469f900e97907e972fce9e7d6d6e4c780
+          if ($LASTEXITCODE) { throw 'The shared installer revision could not be selected.' }
+          ./build-installer.ps1 -Compiler $nsis -LauncherSource $launcher
+          $setup = Get-ChildItem bin/RareOrganizer-Setup-*.exe -File | Select-Object -First 1
+          ./tests/installer.ps1 -Installer $setup.FullName

@@ -63,7 +63,7 @@ namespace RareOrganizer
                     return;
                 }
 
-                using (var worker = new Worker())
+                using (var worker = new Worker(Settings.EnabledRoots))
                 {
                     if (!background) worker.OpenWindow();
                     Message message;
@@ -73,8 +73,11 @@ namespace RareOrganizer
             }
         }
 
-        private Worker()
+        private readonly Func<HashSet<string>> enabledRoots;
+
+        internal Worker(Func<HashSet<string>> enabledRoots)
         {
+            this.enabledRoots = enabledRoots;
             timer = new Timer(Scan, null, Timeout.Infinite, Timeout.Infinite);
             windowProcedure = WindowProc;
             taskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -122,8 +125,7 @@ namespace RareOrganizer
         {
             try
             {
-                var roots = new HashSet<string>(Settings.Load().Locations.Where(location => location.Enabled)
-                    .Select(location => location.Root), StringComparer.OrdinalIgnoreCase);
+                var roots = enabledRoots();
                 lock (gate)
                 {
                     foreach (var old in watches.Keys.Where(root => !roots.Contains(root)).ToArray())
@@ -132,8 +134,12 @@ namespace RareOrganizer
                         watches.Remove(old);
                     }
                     foreach (var root in roots)
-                        if (!watches.ContainsKey(root)) watches.Add(root, new Watch(root));
-                    if (watches.Count != 0) Schedule(1);
+                    {
+                        if (watches.ContainsKey(root)) continue;
+                        var watch = new Watch(root);
+                        watches.Add(root, watch);
+                        Schedule(watch, 1);
+                    }
                 }
             }
             catch (Exception error) { Trace.WriteLine("Couldn't load Rare Organizer settings: " + error.Message); }
@@ -143,22 +149,28 @@ namespace RareOrganizer
         {
             lock (gate)
             {
-                foreach (var watch in watches.Values) watch.QueueExisting();
-                if (watches.Count != 0) Schedule(1);
+                foreach (var watch in watches.Values)
+                {
+                    watch.QueueExisting();
+                    Schedule(watch, 1);
+                }
             }
         }
 
-        private void Wake()
+        private void Wake(Watch watch)
         {
-            lock (gate) Schedule(350);
+            lock (gate) Schedule(watch, 350);
         }
 
-        private void Schedule(int delay)
+        private void Schedule(Watch watch, int delay)
         {
-            if (stopped) return;
+            Watch current;
+            if (stopped || !watches.TryGetValue(watch.Root, out current) || !ReferenceEquals(current, watch)) return;
             long now = clock.ElapsedMilliseconds;
-            if (now + delay >= nextScan) return;
-            nextScan = now + delay;
+            long due = now + delay;
+            if (due < watch.NextScan) watch.NextScan = due;
+            if (due >= nextScan) return;
+            nextScan = due;
             if (!scanning) timer.Change(delay, Timeout.Infinite);
         }
 
@@ -170,25 +182,19 @@ namespace RareOrganizer
                 if (stopped || scanning) return;
                 scanning = true;
                 nextScan = Int64.MaxValue;
-                snapshot = watches.Values.ToArray();
+                long now = clock.ElapsedMilliseconds;
+                snapshot = watches.Values.Where(watch => watch.NextScan <= now).ToArray();
+                foreach (var watch in snapshot) watch.NextScan = Int64.MaxValue;
             }
 
-            int retry = Int32.MaxValue;
             try
             {
                 foreach (var watch in snapshot)
                 {
-                    bool listening = watch.Listen(Wake);
-                    Organizer.Scan(watch, clock.ElapsedMilliseconds, message => Trace.WriteLine(message));
-                    if (watch.ScanError != null) watch.ResetListener();
-                    if (watch.ModelRetry || watch.Entries.Values.Any(entry => entry.Pending && !entry.IsModel)) retry = 1500;
-                    else if (!listening || watch.ScanError != null) retry = Math.Min(retry, 10000);
+                    int retry = ScanFolder(watch);
+                    if (retry > 0)
+                        lock (gate) Schedule(watch, retry);
                 }
-            }
-            catch (Exception error)
-            {
-                Trace.WriteLine("Couldn't scan Rare Organizer folders: " + error.Message);
-                retry = 10000;
             }
             finally
             {
@@ -196,12 +202,32 @@ namespace RareOrganizer
                 {
                     if (!stopped)
                     {
-                        if (retry != Int32.MaxValue) Schedule(retry);
                         scanning = false;
+                        nextScan = Int64.MaxValue;
+                        foreach (var watch in watches.Values) nextScan = Math.Min(nextScan, watch.NextScan);
                         if (nextScan != Int64.MaxValue)
                             timer.Change((int)Math.Max(1, nextScan - clock.ElapsedMilliseconds), Timeout.Infinite);
                     }
                 }
+            }
+        }
+
+        private int ScanFolder(Watch watch)
+        {
+            try
+            {
+                bool listening = watch.Listen(() => Wake(watch));
+                Organizer.Scan(watch, clock.ElapsedMilliseconds, message => Trace.WriteLine(message));
+                if (watch.ScanError != null) watch.ResetListener();
+                if (!listening || watch.ScanError != null) return 10000;
+                if (watch.ModelRetry || watch.Entries.Values.Any(entry => entry.Pending && !entry.IsModel && !entry.WaitingForDownload))
+                    return 1500;
+                return 0;
+            }
+            catch (Exception error)
+            {
+                Trace.WriteLine("Couldn't scan Rare Organizer folders: " + error.Message);
+                return 10000;
             }
         }
 

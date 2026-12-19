@@ -4,6 +4,61 @@
         Background="Black" Foreground="White" FontFamily="Helvetica Neue, Arial, Segoe UI"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
   <Window.Resources>
+    <Style x:Key="InfoToggle" TargetType="ToggleButton">
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Background" Value="#1B1B1B"/>
+      <Setter Property="Foreground" Value="#C8C8C8"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Circle" CornerRadius="11" Background="{TemplateBinding Background}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Circle" Property="Background" Value="#363636"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Circle" Property="Background" Value="#363636"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Circle" Property="Background" Value="White"/>
+                <Setter Property="Foreground" Value="Black"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="CaptionButton" TargetType="Button">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Target" Background="{TemplateBinding Background}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Target" Property="Background" Value="#242424"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Target" Property="Background" Value="#363636"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Target" Property="Background" Value="#363636"/></Trigger>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="Tag" Value="Close"/>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Target" Property="Background" Value="#C42B1C"/>
+              </MultiTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="Button">
       <Setter Property="Background" Value="#171717"/>
       <Setter Property="Foreground" Value="White"/>
@@ -53,18 +108,40 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Grid Margin="20,8,20,16">
+  <Border BorderBrush="#282828" BorderThickness="1" CornerRadius="8" Background="Black">
+  <Grid Margin="20,0,20,16">
     <Grid.RowDefinitions>
-      <RowDefinition Height="46"/>
+      <RowDefinition Height="56"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <DockPanel Margin="0,0,0,8">
-      <Button x:Name="CheckUpdates" DockPanel.Dock="Right" Content="Check for updates" VerticalAlignment="Center"/>
-      <StackPanel Orientation="Horizontal">
+      <StackPanel x:Name="WindowTools" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,-20,0">
+        <Button x:Name="MinimizeWindow" Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+        <Button x:Name="MaximizeWindow" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
+        <Button x:Name="CloseWindow" Style="{StaticResource CaptionButton}" Content="&#xE8BB;" ToolTip="Close" AutomationProperties.Name="Close" Tag="Close"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <Ellipse Fill="White" Width="8" Height="8" Margin="0,0,10,0"/>
         <TextBlock Text="Rare Organizer" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock x:Name="VersionLabel" FontSize="11" Foreground="#A5A5A5" Margin="9,0,0,0" VerticalAlignment="Center"/>
+        <StackPanel x:Name="InfoTools" Orientation="Horizontal" Margin="16,0,0,0">
+          <ToggleButton x:Name="InfoButton" Style="{StaticResource InfoToggle}" Content="i"
+                        ToolTip="About Rare Organizer" AutomationProperties.Name="About Rare Organizer"/>
+          <Popup Placement="Bottom" PlacementTarget="{Binding ElementName=InfoButton}" HorizontalOffset="-22" VerticalOffset="7"
+                 AllowsTransparency="True" StaysOpen="False" IsOpen="{Binding IsChecked, ElementName=InfoButton, Mode=TwoWay}">
+            <Border Background="#181818" BorderBrush="#333333" BorderThickness="1" CornerRadius="13" Padding="13"
+                    Width="230" TextElement.Foreground="White">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,11">
+                  <TextBlock x:Name="VersionLabel" DockPanel.Dock="Right" FontSize="11" Foreground="#BBBBBB"/>
+                  <TextBlock Text="Rare Organizer" FontWeight="Bold"/>
+                </DockPanel>
+                <Button x:Name="CheckUpdates" Content="Check for updates"/>
+                <TextBlock x:Name="UpdateMessage" Foreground="#C8C8C8" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+              </StackPanel>
+            </Border>
+          </Popup>
+        </StackPanel>
       </StackPanel>
     </DockPanel>
       <Border Grid.Row="1" Background="#F1F1F1" CornerRadius="18" Padding="20,17,20,15" TextElement.Foreground="#111111">
@@ -95,4 +172,5 @@
                  FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
     </DockPanel>
   </Grid>
+  </Border>
 </Window>

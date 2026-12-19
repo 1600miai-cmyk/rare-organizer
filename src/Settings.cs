@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 
@@ -23,16 +24,43 @@ namespace RareOrganizer
 
         internal static Settings Load()
         {
+            return ResolveLocations(ReadSaved());
+        }
+
+        internal static HashSet<string> EnabledRoots()
+        {
+            var saved = ReadSaved();
+            var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!saved.Any(item => item != null && item.Enabled)) return roots;
+            foreach (var item in ResolveLocations(saved).Locations)
+                if (item.Enabled) roots.Add(NormalizeRoot(item.Root));
+            roots.Remove(null);
+            return roots;
+        }
+
+        private static List<Location> ReadSaved()
+        {
             string file = Path.Combine(DirectoryPath, "settings.json");
-            var settings = File.Exists(file) ? new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(file)) : new Settings();
+            if (!File.Exists(file)) return new List<Location>();
+            Settings settings;
+            using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            using (var reader = new StreamReader(input))
+                settings = new JavaScriptSerializer().Deserialize<Settings>(reader.ReadToEnd());
             if (settings == null) throw new InvalidDataException("Settings file is empty.");
-            var saved = settings.Locations ?? new List<Location>();
-            settings.Locations = Defaults();
+            return settings.Locations ?? new List<Location>();
+        }
+
+        private static Settings ResolveLocations(List<Location> saved)
+        {
+            var settings = CreateDefault();
             foreach (var item in saved)
             {
-                if (item == null || String.IsNullOrWhiteSpace(item.Root) || !Path.IsPathRooted(item.Root)) continue;
+                if (item == null) continue;
                 if (item.Custom)
                 {
+                    item.Root = NormalizeRoot(item.Root);
+                    if (item.Root == null) continue;
+                    if (String.IsNullOrWhiteSpace(item.Name)) item.Name = new DirectoryInfo(item.Root).Name;
                     if (!settings.Locations.Exists(location => SamePath(location.Root, item.Root))) settings.Locations.Add(item);
                 }
                 else
@@ -48,10 +76,19 @@ namespace RareOrganizer
         {
             Directory.CreateDirectory(DirectoryPath);
             string file = Path.Combine(DirectoryPath, "settings.json");
-            string temporary = file + ".new";
-            File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(this));
-            if (File.Exists(file)) File.Replace(temporary, file, null);
-            else File.Move(temporary, file);
+            string temporary = file + "." + Guid.NewGuid().ToString("N") + ".new";
+            try
+            {
+                File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(this));
+                if (File.Exists(file)) File.Replace(temporary, file, null);
+                else File.Move(temporary, file);
+            }
+            finally
+            {
+                try { File.Delete(temporary); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
         }
 
         internal static Settings CreateDefault()
@@ -68,6 +105,21 @@ namespace RareOrganizer
         internal static bool SamePath(string left, string right)
         {
             return String.Equals(left.TrimEnd('\\', '/'), right.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string NormalizeRoot(string path)
+        {
+            if (String.IsNullOrWhiteSpace(path)) return null;
+            try
+            {
+                string root = Path.GetPathRoot(path);
+                if (String.IsNullOrEmpty(root) || root.Length < 3) return null;
+                string full = Path.GetFullPath(path);
+                return full.Length > root.Length ? full.TrimEnd('\\', '/') : full;
+            }
+            catch (ArgumentException) { return null; }
+            catch (NotSupportedException) { return null; }
+            catch (PathTooLongException) { return null; }
         }
 
         private static List<Location> Defaults()

@@ -14,7 +14,9 @@ namespace RareOrganizer
         internal bool Initialized;
         internal string ScanError;
         internal bool ModelRetry;
+        internal long NextScan = Int64.MaxValue;
         private FileSystemWatcher notifier;
+        private bool listenerFailed;
         internal HashSet<string> ChangedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         internal Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
@@ -40,6 +42,12 @@ namespace RareOrganizer
         {
             lock (Gate)
             {
+                if (listenerFailed)
+                {
+                    if (notifier != null) notifier.Dispose();
+                    notifier = null;
+                    listenerFailed = false;
+                }
                 if (!Enabled || notifier != null) return true;
                 try
                 {
@@ -49,7 +57,15 @@ namespace RareOrganizer
                     notifier.Deleted += (sender, args) => wake();
                     notifier.Changed += (sender, args) => RecordChange(args.Name, wake);
                     notifier.Renamed += (sender, args) => RecordChange(args.Name, wake);
-                    notifier.Error += (sender, args) => wake();
+                    notifier.Error += (sender, args) =>
+                    {
+                        if (!(args.GetException() is InternalBufferOverflowException))
+                        {
+                            lock (Gate)
+                                if (ReferenceEquals(sender, notifier)) listenerFailed = true;
+                        }
+                        wake();
+                    };
                     notifier.EnableRaisingEvents = true;
                     return true;
                 }
@@ -95,6 +111,7 @@ namespace RareOrganizer
         internal readonly DateTime Created;
         internal long StableSince;
         internal bool Pending;
+        internal bool WaitingForDownload;
         internal readonly bool IsModel;
         internal string[] Materials;
         internal string Error;
@@ -188,7 +205,10 @@ namespace RareOrganizer
             try
             {
                 var files = new DirectoryInfo(watch.Root).GetFiles();
-                var names = new HashSet<string>(files.Select(file => file.Name), StringComparer.OrdinalIgnoreCase);
+                var downloading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in files)
+                    if (PartialExtensions.Contains(file.Extension))
+                        downloading.Add(Path.GetFileNameWithoutExtension(file.Name));
                 var next = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
                 List<FileInfo> models = null;
                 foreach (var file in files)
@@ -208,10 +228,15 @@ namespace RareOrganizer
                         }
 
                         next.Add(file.Name, entry);
-                        if ((entry.Pending || entry.IsModel) && PartialExtensions.Any(extension => names.Contains(file.Name + extension)))
+                        if ((entry.Pending || entry.IsModel) && downloading.Contains(file.Name))
                         {
-                            entry.StableSince = now;
+                            entry.WaitingForDownload = true;
                             continue;
+                        }
+                        if (entry.WaitingForDownload)
+                        {
+                            entry.WaitingForDownload = false;
+                            entry.StableSince = now;
                         }
 
                         if (entry.IsModel)

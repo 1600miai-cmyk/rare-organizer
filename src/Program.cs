@@ -9,13 +9,14 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Shell;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Rare Organizer")]
 [assembly: AssemblyDescription("Sort new files automatically.")]
 [assembly: AssemblyProduct("Rare Organizer")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyFileVersion("1.3.1.0")]
 
 namespace RareOrganizer
 {
@@ -57,6 +58,7 @@ namespace RareOrganizer
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 window = (Window)XamlReader.Load(stream);
             app.MainWindow = window;
+            ConfigureCaption();
             window.Closed += (sender, args) =>
             {
                 quitting = true;
@@ -85,6 +87,46 @@ namespace RareOrganizer
             RefreshFolders();
             if (lastError != null) Footer.Text = lastError;
             RefreshUpdateButton();
+        }
+
+        private void ConfigureCaption()
+        {
+            var chrome = new WindowChrome
+            {
+                CaptionHeight = 46,
+                ResizeBorderThickness = new Thickness(6),
+                GlassFrameThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(8),
+                UseAeroCaptionButtons = false
+            };
+            WindowChrome.SetWindowChrome(window, chrome);
+            WindowChrome.SetIsHitTestVisibleInChrome(Control<StackPanel>("WindowTools"), true);
+            WindowChrome.SetIsHitTestVisibleInChrome(Control<StackPanel>("InfoTools"), true);
+            var titleWindow = window;
+            var maximize = Control<Button>("MaximizeWindow");
+            Control<Button>("MinimizeWindow").Click += (sender, args) => SystemCommands.MinimizeWindow(titleWindow);
+            Control<Button>("CloseWindow").Click += (sender, args) => SystemCommands.CloseWindow(titleWindow);
+            maximize.Click += (sender, args) =>
+            {
+                if (titleWindow.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(titleWindow);
+                else SystemCommands.MaximizeWindow(titleWindow);
+            };
+            titleWindow.StateChanged += (sender, args) =>
+            {
+                bool restored = titleWindow.WindowState != WindowState.Maximized;
+                maximize.Content = restored ? "\uE922" : "\uE923";
+                maximize.ToolTip = restored ? "Maximize" : "Restore";
+                AutomationProperties.SetName(maximize, maximize.ToolTip.ToString());
+            };
+            titleWindow.SourceInitialized += (sender, args) =>
+            {
+                var handle = new System.Windows.Interop.WindowInteropHelper(titleWindow).Handle;
+                int corners = 2;
+                if (DwmSetWindowAttribute(handle, 33, ref corners, sizeof(int)) < 0) return;
+                chrome.GlassFrameThickness = new Thickness(1);
+                int border = 0x00282828;
+                DwmSetWindowAttribute(handle, 34, ref border, sizeof(int));
+            };
         }
 
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
@@ -132,8 +174,9 @@ namespace RareOrganizer
                 return;
             }
             string name = new DirectoryInfo(root).Name;
-            settings.Locations.Add(new Location { Name = name, Root = root, Custom = true });
-            Save();
+            var added = new Location { Name = name, Root = root, Custom = true };
+            settings.Locations.Add(added);
+            if (!Save()) settings.Locations.Remove(added);
             RefreshFolders();
         }
 
@@ -147,7 +190,7 @@ namespace RareOrganizer
                 : "The background organizer is unavailable.";
         }
 
-        private void Save()
+        private bool Save()
         {
             try
             {
@@ -157,15 +200,24 @@ namespace RareOrganizer
                     hadSettingsError = false;
                 }
                 settings.Save();
-                if (!Worker.Send(Worker.Reload))
-                    StartWorker();
+            }
+            catch (Exception error)
+            {
+                ReportError("Couldn't save settings: " + error.Message);
+                return false;
+            }
+
+            try
+            {
+                if (!Worker.Send(Worker.Reload)) StartWorker();
+                lastError = null;
                 Footer.Text = "Closing this window keeps sorting in the system tray.";
             }
             catch (Exception error)
             {
-                Footer.Text = "Settings couldn't be saved.";
-                ReportError("Couldn't save settings: " + error.Message);
+                ReportError("Settings saved. Couldn't start the background organizer: " + error.Message);
             }
+            return true;
         }
 
         private void RefreshFolders()
@@ -187,8 +239,9 @@ namespace RareOrganizer
             AutomationProperties.SetName(toggle, "Watch " + location.Name);
             toggle.Click += (sender, args) =>
             {
+                bool prior = location.Enabled;
                 location.Enabled = toggle.IsChecked == true;
-                Save();
+                if (!Save()) toggle.IsChecked = location.Enabled = prior;
                 UpdateStatus();
             };
             DockPanel.SetDock(toggle, Dock.Right);
@@ -201,8 +254,9 @@ namespace RareOrganizer
                 AutomationProperties.SetName(remove, "Remove " + location.Name);
                 remove.Click += (sender, args) =>
                 {
-                    settings.Locations.Remove(location);
-                    Save();
+                    int index = settings.Locations.IndexOf(location);
+                    settings.Locations.RemoveAt(index);
+                    if (!Save()) settings.Locations.Insert(index, location);
                     RefreshFolders();
                 };
                 DockPanel.SetDock(remove, Dock.Right);
@@ -259,14 +313,14 @@ namespace RareOrganizer
             {
                 if (release == null)
                 {
-                    Footer.Text = "Checking GitHub for updates…";
+                    UpdateMessage("Checking GitHub for updates…");
                     availableUpdate = await Task.Run(() => Updates.Latest());
                     if (window != null)
-                        Footer.Text = availableUpdate == null ? "You're up to date." : "Rare Organizer v" + availableUpdate.Version + " is available.";
+                        UpdateMessage(availableUpdate == null ? "You're up to date." : "Rare Organizer v" + availableUpdate.Version + " is available.");
                 }
                 else
                 {
-                    Footer.Text = "Downloading and verifying the update…";
+                    UpdateMessage("Downloading and verifying the update…");
                     using (var package = await Task.Run(() => new Updates.Package(release)))
                     {
                         if (quitting) return;
@@ -283,13 +337,20 @@ namespace RareOrganizer
             }
             catch (Exception error)
             {
-                if (!quitting) ReportError("Update failed: " + error.Message);
+                if (!quitting) UpdateMessage("Update failed: " + error.Message);
             }
             finally
             {
                 updating = false;
                 if (!quitting) RefreshUpdateButton();
             }
+        }
+
+        private void UpdateMessage(string message)
+        {
+            var label = Control<TextBlock>("UpdateMessage");
+            label.Text = message;
+            label.Visibility = Visibility.Visible;
         }
 
         private static Brush Brush(byte level)

@@ -68,6 +68,9 @@ namespace RareOrganizer
                 }
             }
 
+            // An OBJ still being written may reference a material needed by a complete model.
+            if (retry) return true;
+
             while (models.Count != 0)
             {
                 var first = models[0];
