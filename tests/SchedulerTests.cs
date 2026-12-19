@@ -47,7 +47,42 @@ namespace RareOrganizer
                 if (!ReferenceEquals(quietEntries, watches[quiet].Entries))
                     throw new Exception("The worker rescanned the unrelated folder.");
                 Console.WriteLine("PASS unrelated folder was not rescanned");
+                StopsDuringChanges(worker, roots, Directory.CreateDirectory(Path.Combine(args[0], "busy")).FullName);
             }
+        }
+
+        // A file that changes while a folder is switched off must never freeze the app.
+        private static void StopsDuringChanges(Worker worker, HashSet<string> roots, string busy)
+        {
+            const int Rounds = 150;
+            bool writing = true;
+            var writer = new Thread(() =>
+            {
+                for (int index = 0; writing; index++) File.WriteAllText(Path.Combine(busy, "file" + index % 20 + ".part"), "change");
+            }) { IsBackground = true };
+            var switching = new Thread(() =>
+            {
+                var load = typeof(Worker).GetMethod("LoadSettings", BindingFlags.NonPublic | BindingFlags.Instance);
+                for (int round = 0; round < Rounds; round++)
+                {
+                    roots.Add(busy);
+                    load.Invoke(worker, null);
+                    Thread.Sleep(20);
+                    roots.Remove(busy);
+                    load.Invoke(worker, null);
+                }
+            }) { IsBackground = true };
+            writer.Start();
+            switching.Start();
+            bool finished = switching.Join(30000);
+            writing = false;
+            if (!finished)
+            {
+                Console.Error.WriteLine("The worker froze while a folder was switched off.");
+                Environment.Exit(1);
+            }
+            writer.Join();
+            Console.WriteLine("PASS switching a folder off during changes never freezes");
         }
 
         private static object Read(Worker worker, string name)

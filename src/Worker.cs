@@ -126,11 +126,12 @@ namespace RareOrganizer
             try
             {
                 var roots = enabledRoots();
+                var removed = new List<Watch>();
                 lock (gate)
                 {
                     foreach (var old in watches.Keys.Where(root => !roots.Contains(root)).ToArray())
                     {
-                        watches[old].Stop();
+                        removed.Add(watches[old]);
                         watches.Remove(old);
                     }
                     foreach (var root in roots)
@@ -141,6 +142,7 @@ namespace RareOrganizer
                         Schedule(watch, 1);
                     }
                 }
+                foreach (var watch in removed) watch.Stop();   // outside the lock: see Watch.Stop
             }
             catch (Exception error) { Trace.WriteLine("Couldn't load Rare Organizer settings: " + error.Message); }
         }

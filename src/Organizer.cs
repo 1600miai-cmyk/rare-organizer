@@ -25,29 +25,32 @@ namespace RareOrganizer
             Root = root;
         }
 
+        // Windows' watcher waits for the event it is raising before it closes, and that event waits for our locks:
+        // closing it while holding one would freeze the app. Every Dispose below is outside the lock.
         internal void Stop()
         {
-            lock (Gate)
-            {
-                Enabled = false;
-                if (notifier != null)
-                {
-                    notifier.Dispose();
-                    notifier = null;
-                }
-            }
+            lock (Gate) Enabled = false;
+            ResetListener();
         }
 
         internal bool Listen(Action wake)
         {
+            bool failed;
             lock (Gate)
             {
-                if (listenerFailed)
-                {
-                    if (notifier != null) notifier.Dispose();
-                    notifier = null;
-                    listenerFailed = false;
-                }
+                failed = listenerFailed;
+                listenerFailed = false;
+            }
+            if (failed) ResetListener();
+            if (Start(wake)) return true;
+            ResetListener();
+            return false;
+        }
+
+        private bool Start(Action wake)
+        {
+            lock (Gate)
+            {
                 if (!Enabled || notifier != null) return true;
                 try
                 {
@@ -72,8 +75,6 @@ namespace RareOrganizer
                 catch (Exception error)
                 {
                     if (!(error is IOException) && !(error is UnauthorizedAccessException) && !(error is ArgumentException)) throw;
-                    if (notifier != null) notifier.Dispose();
-                    notifier = null;
                     return false;
                 }
             }
@@ -91,11 +92,13 @@ namespace RareOrganizer
 
         internal void ResetListener()
         {
+            FileSystemWatcher old;
             lock (Gate)
             {
-                if (notifier != null) notifier.Dispose();
+                old = notifier;
                 notifier = null;
             }
+            if (old != null) old.Dispose();
         }
 
         internal void QueueExisting()
