@@ -181,7 +181,7 @@ namespace RareOrganizer
                     bool listening = watch.Listen(Wake);
                     Organizer.Scan(watch, clock.ElapsedMilliseconds, message => Trace.WriteLine(message));
                     if (watch.ScanError != null) watch.ResetListener();
-                    if (watch.Entries.Values.Any(entry => entry.Pending)) retry = 1500;
+                    if (watch.ModelRetry || watch.Entries.Values.Any(entry => entry.Pending && !entry.IsModel)) retry = 1500;
                     else if (!listening || watch.ScanError != null) retry = Math.Min(retry, 10000);
                 }
             }

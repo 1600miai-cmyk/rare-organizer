@@ -21,12 +21,15 @@ Fermer ou réduire la fenêtre libère le processus de l’interface. Le moteur 
 | Documents et tableaux | Documents |
 | ZIP | Zip |
 | Autres archives | Archives |
+| Modèles OBJ et matériaux MTL associés | Modèles 3D, avec un dossier par ensemble |
 | MSI, MSIX et EXE identifiés comme installateurs | Installeur |
 | Autres exécutables | .exe |
 | Extensions non répertoriées | Sous-dossier portant l’extension |
 | Fichiers sans extension | Sans extension |
 
 L’app réutilise les sous-dossiers existants et renomme les doublons avec un suffixe comme ` (2)`. Elle traite les fichiers directement présents dans chaque emplacement sélectionné. Elle laisse de côté les fichiers système, masqués, les liens de système de fichiers et les fichiers temporaires de téléchargement. Pour les `.exe`, elle reconnaît les installateurs à partir du nom et de la description Windows du fichier. Un installeur sans indice distinctif peut finir dans `.exe`.
+
+Pour un OBJ, l’app attend les fichiers MTL déclarés dans `mtllib` dans le même emplacement. Sans déclaration, elle cherche le MTL du même nom. Les fichiers du groupe gardent leur nom d’origine dans le dossier de destination.
 
 ## Compilation
 

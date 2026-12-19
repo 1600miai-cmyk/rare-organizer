@@ -13,6 +13,7 @@ namespace RareOrganizer
         internal bool IncludeExisting;
         internal bool Initialized;
         internal string ScanError;
+        internal bool ModelRetry;
         private FileSystemWatcher notifier;
         internal HashSet<string> ChangedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         internal Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
@@ -94,6 +95,8 @@ namespace RareOrganizer
         internal readonly DateTime Created;
         internal long StableSince;
         internal bool Pending;
+        internal readonly bool IsModel;
+        internal string[] Materials;
         internal string Error;
 
         internal Entry(FileInfo file, long now, bool pending)
@@ -103,6 +106,7 @@ namespace RareOrganizer
             Created = file.CreationTimeUtc;
             StableSince = now;
             Pending = pending;
+            IsModel = ModelBundles.IsModel(file.Extension);
         }
 
         internal bool Matches(FileInfo file)
@@ -162,7 +166,7 @@ namespace RareOrganizer
             return extension.Length == 0 ? "Sans extension" : extension;
         }
 
-        private static bool IsSortable(FileInfo file)
+        internal static bool IsSortable(FileInfo file)
         {
             return !file.Name.StartsWith("~$", StringComparison.Ordinal) && !PartialExtensions.Contains(file.Extension)
                 && (file.Attributes & Excluded) == 0;
@@ -186,6 +190,7 @@ namespace RareOrganizer
                 var files = new DirectoryInfo(watch.Root).GetFiles();
                 var names = new HashSet<string>(files.Select(file => file.Name), StringComparer.OrdinalIgnoreCase);
                 var next = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+                List<FileInfo> models = null;
                 foreach (var file in files)
                 {
                     try
@@ -199,12 +204,20 @@ namespace RareOrganizer
                         {
                             entry.Pending = true;
                             entry.StableSince = now;
+                            entry.Materials = null;
                         }
 
                         next.Add(file.Name, entry);
-                        if (entry.Pending && PartialExtensions.Any(extension => names.Contains(file.Name + extension)))
+                        if ((entry.Pending || entry.IsModel) && PartialExtensions.Any(extension => names.Contains(file.Name + extension)))
                         {
                             entry.StableSince = now;
+                            continue;
+                        }
+
+                        if (entry.IsModel)
+                        {
+                            if (models == null) models = new List<FileInfo>();
+                            models.Add(file);
                             continue;
                         }
 
@@ -215,6 +228,7 @@ namespace RareOrganizer
                     catch (UnauthorizedAccessException) { }
                 }
 
+                watch.ModelRetry = models != null && ModelBundles.Sort(watch, models, next, now, log);
                 watch.Entries = next;
                 watch.Initialized = true;
                 watch.ScanError = null;
@@ -281,7 +295,7 @@ namespace RareOrganizer
             return false;
         }
 
-        private static void ReportError(FileInfo file, Entry entry, Exception error, Action<string> log)
+        internal static void ReportError(FileInfo file, Entry entry, Exception error, Action<string> log)
         {
             if (entry.Error == error.Message) return;
             entry.Error = error.Message;
