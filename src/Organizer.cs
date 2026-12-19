@@ -141,6 +141,10 @@ namespace RareOrganizer
             new[] { ".crdownload", ".part", ".partial", ".download", ".opdownload", ".tmp", ".temp", ".filepart", ".aria2", ".!qb", ".!ut" },
             StringComparer.OrdinalIgnoreCase);
 
+        // Moving a shortcut breaks the desktop, and the app that made it could no longer remove it.
+        private static readonly HashSet<string> ShortcutExtensions = new HashSet<string>(
+            new[] { ".lnk", ".url", ".appref-ms" }, StringComparer.OrdinalIgnoreCase);
+
         static Organizer()
         {
             Add("Images", "jpg jpeg png gif webp bmp tiff tif heic heif avif svg ico jxl dng cr2 cr3 nef arw raw psd");
@@ -186,6 +190,7 @@ namespace RareOrganizer
         internal static bool IsSortable(FileInfo file)
         {
             return !file.Name.StartsWith("~$", StringComparison.Ordinal) && !PartialExtensions.Contains(file.Extension)
+                && !ShortcutExtensions.Contains(file.Extension)
                 && (file.Attributes & Excluded) == 0;
         }
 

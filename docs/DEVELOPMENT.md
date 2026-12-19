@@ -27,7 +27,7 @@ Le bouton **i** à côté du nom ouvre le menu **Check for updates**, qui vérif
 | Extensions non répertoriées | Sous-dossier portant l’extension |
 | Fichiers sans extension | Sans extension |
 
-L’app réutilise les sous-dossiers existants et renomme les doublons avec un suffixe comme ` (2)`. Elle traite les fichiers directement présents dans chaque emplacement sélectionné. Elle laisse de côté les fichiers système, masqués, les liens de système de fichiers et les fichiers temporaires de téléchargement. Pour les `.exe`, elle reconnaît les installateurs à partir du nom et de la description Windows du fichier. Un installeur sans indice distinctif peut finir dans `.exe`.
+L’app réutilise les sous-dossiers existants et renomme les doublons avec un suffixe comme ` (2)`. Elle traite les fichiers directement présents dans chaque emplacement sélectionné. Elle laisse de côté les raccourcis (`.lnk`, `.url`), les fichiers système, masqués, les liens de système de fichiers et les fichiers temporaires de téléchargement. Pour les `.exe`, elle reconnaît les installateurs à partir du nom et de la description Windows du fichier. Un installeur sans indice distinctif peut finir dans `.exe`.
 
 Pour un OBJ, l’app attend les fichiers MTL déclarés dans `mtllib` dans le même emplacement. Sans déclaration, elle cherche le MTL du même nom. Les fichiers du groupe gardent leur nom d’origine dans le dossier de destination.
 
@@ -58,7 +58,9 @@ Pour afficher l’app dans Rare Launcher, ajouter cette entrée au tableau `apps
   "installer": "RareOrganizer-Setup-{version}.exe",
   "type": "nsis",
   "uninstallKey": "RareOrganizer",
-  "exe": "RareOrganizer.exe"
+  "exe": "RareOrganizer.exe",
+  "background": "--background",
+  "windows": 17763
 }
 ~~~
 
@@ -70,7 +72,7 @@ Copier `design/rare-organizer.png` dans `icons/rare-organizer.png` côté launch
   "repo": "rare-organizer",
   "versionFile": "src/Program.cs",
   "versionPattern": "AssemblyVersion\\(\"(\\d+\\.\\d+\\.\\d+)\\.0\"\\)",
-  "build": ["./build-installer.ps1 -EngineOnly"],
+  "build": ["./tests/run.ps1", "./build-installer.ps1 -EngineOnly -Compiler $env:NSIS"],
   "icon": "design/RareOrganizer.ico",
   "output": "bin",
   "installer": "RareOrganizer-Setup-{version}.exe",

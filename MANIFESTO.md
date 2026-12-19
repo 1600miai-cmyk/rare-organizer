@@ -8,7 +8,7 @@ Le moteur attend que les écritures se terminent, réutilise les sous-dossiers d
 
 - **C# et .NET Framework**. `build.ps1` utilise `csc.exe` fourni par Windows. Le moteur utilise les API Win32 pour la zone de notification. L’interface WPF se lance dans un processus distinct via `--window`, à partir du même `RareOrganizer.exe`. Fermer ou réduire la fenêtre libère ce processus. `--background` démarre uniquement le moteur, et **Quit** dans la zone de notification l’arrête.
 - **Tri piloté par les événements**. `Worker.cs` utilise `FileSystemWatcher` et un seul minuteur partagé, avec une échéance par dossier. Un changement réveille le dossier concerné. Le minuteur sert à laisser les fichiers se stabiliser ou à retenter une opération. Un téléchargement signalé comme partiel attend la prochaine notification de Windows. Conserver ce fonctionnement léger au repos.
-- **Frontières du tri**. Garder la surveillance non récursive, la vérification des fichiers ouverts et la protection contre les écrasements. Conserver le regroupement OBJ et MTL dans `ModelBundles.cs` ainsi que le réglage explicite pour le tri des fichiers anciens.
+- **Frontières du tri**. Garder la surveillance non récursive, la vérification des fichiers ouverts et la protection contre les écrasements. Les raccourcis (`.lnk`, `.url`) restent à leur place. Conserver le regroupement OBJ et MTL dans `ModelBundles.cs` ainsi que le réglage explicite pour le tri des fichiers anciens.
 - **Contrat d’installation et de mise à jour**. Conserver `RareOrganizer.exe`, la clé de désinstallation utilisateur `RareOrganizer`, les réglages dans `%LOCALAPPDATA%\Rare Organizer\settings.json` et le mode silencieux `/S`. L’installeur NSIS utilise la fenêtre commune Rare. L’updater du menu **i** utilise les releases d’Organizer et vérifie la taille et le SHA-256 de l’installeur avant son exécution.
 
 Repère pour une mesure de performance sur Windows 11. Le moteur seul utilisait environ 4,5 Mio de mémoire privée résidente au repos avec la v1.2.0. Mesurer fenêtre fermée après un changement du moteur.
@@ -26,7 +26,9 @@ Ajouter cette entrée au tableau `apps` de `rare-launcher/catalog.json` et copie
   "installer": "RareOrganizer-Setup-{version}.exe",
   "type": "nsis",
   "uninstallKey": "RareOrganizer",
-  "exe": "RareOrganizer.exe"
+  "exe": "RareOrganizer.exe",
+  "background": "--background",
+  "windows": 17763
 }
 ~~~
 

@@ -39,6 +39,8 @@ internal static class Tests
             File.WriteAllText(Path.Combine(root, "tool.msi"), "msi");
             File.WriteAllText(Path.Combine(root, "some.unknown"), "unknown");
             File.WriteAllText(Path.Combine(root, "readme"), "none");
+            File.WriteAllText(Path.Combine(root, "App.lnk"), "shortcut");
+            File.WriteAllText(Path.Combine(root, "Game.url"), "shortcut");
             File.WriteAllText(Path.Combine(root, "video.mp4.crdownload"), "partial");
             File.WriteAllText(Path.Combine(root, "firefox.pdf"), "");
             File.WriteAllText(Path.Combine(root, "firefox.pdf.part"), "partial");
@@ -59,6 +61,7 @@ internal static class Tests
             foreach (string name in new[] { @"Audio\song.mp3", @"Zip\files.zip", @".exe\tool.exe", @"Installeur\ToolSetup.exe",
                 @"Installeur\tool.msi", @".unknown\some.unknown", @"Sans extension\readme" })
                 Require(File.Exists(Path.Combine(root, name)), "category " + name);
+            Require(File.Exists(Path.Combine(root, "App.lnk")) && File.Exists(Path.Combine(root, "Game.url")), "shortcuts stay where they are");
             Require(File.Exists(Path.Combine(root, "video.mp4.crdownload")), "download temporary file is skipped");
 
             File.Move(Path.Combine(root, "video.mp4.crdownload"), Path.Combine(root, "video.mp4"));

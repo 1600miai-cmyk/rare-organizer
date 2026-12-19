@@ -22,7 +22,7 @@ if ($LASTEXITCODE) { throw 'Rare Organizer installer compilation failed.' }
 if (!$EngineOnly) {
     try {
         . (Join-Path (Resolve-Path -LiteralPath $LauncherSource).Path 'tools\installer.ps1')
-        $app = [pscustomobject]@{ id = 'rare-organizer'; name = 'Rare Organizer'; type = 'nsis'; uninstallKey = 'RareOrganizer'; exe = 'RareOrganizer.exe' }
+        $app = [pscustomobject]@{ id = 'rare-organizer'; name = 'Rare Organizer'; type = 'nsis'; uninstallKey = 'RareOrganizer'; exe = 'RareOrganizer.exe'; background = '--background'; windows = 17763 }
         $icon = Join-Path $PSScriptRoot 'design\RareOrganizer.ico'
         New-StyledInstaller $app $version $engine $icon $installer
     }
