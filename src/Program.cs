@@ -1,26 +1,21 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
-using System.Windows.Threading;
-using Forms = System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Rare Organizer")]
 [assembly: AssemblyDescription("Sort new files automatically.")]
 [assembly: AssemblyProduct("Rare Organizer")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace RareOrganizer
 {
@@ -28,58 +23,25 @@ namespace RareOrganizer
     {
         private readonly Application app;
         private Window window;
-        private readonly Forms.NotifyIcon tray;
         private readonly Settings settings;
-        private readonly DispatcherTimer timer;
-        private readonly Stopwatch clock = Stopwatch.StartNew();
         private string lastError;
         private Updates.Release availableUpdate;
         private bool updating;
-        private bool scanning;
-        private int scanPosted;
-        private bool scanRequested;
         private bool quitting;
         private bool hadSettingsError;
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string RunName = "Rare Organizer";
 
-        [STAThread]
-        private static void Main(string[] args)
+        internal static void Run()
         {
-            bool first;
-            using (var instance = new Mutex(true, @"Local\RareOrganizer.Window.v1", out first))
-            using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\RareOrganizer.Show.v1"))
-            {
-                if (!first)
-                {
-                    show.Set();
-                    return;
-                }
-
-                var program = new Program();
-                using (var signal = new ManualResetEvent(false))
-                {
-                    var registration = ThreadPool.RegisterWaitForSingleObject(show, (state, timedOut) =>
-                    {
-                        program.app.Dispatcher.BeginInvoke(new Action(program.ShowWindow));
-                    }, null, Timeout.Infinite, false);
-                    try
-                    {
-                        if (!args.Contains("--background")) program.ShowWindow();
-                        program.app.Run();
-                    }
-                    finally
-                    {
-                        registration.Unregister(signal);
-                        program.tray.Dispose();
-                    }
-                }
-            }
+            var program = new Program();
+            program.CreateWindow();
+            program.app.Run(program.window);
         }
 
         private Program()
         {
-            app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             try { settings = Settings.Load(); }
             catch (Exception error)
             {
@@ -88,21 +50,6 @@ namespace RareOrganizer
                 ReportError("Couldn't load settings: " + error.Message);
             }
 
-            var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Open Rare Organizer", null, (sender, args) => ShowWindow());
-            menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Quit", null, (sender, args) => Quit());
-            tray = new Forms.NotifyIcon { Text = "Rare Organizer", ContextMenuStrip = menu };
-            tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location)
-                ?? System.Drawing.SystemIcons.Application;
-            tray.DoubleClick += (sender, args) => ShowWindow();
-            tray.Visible = true;
-
-            foreach (var location in settings.Locations.Where(location => location.Enabled))
-                location.Watch = new Watch(location.Root);
-            timer = new DispatcherTimer();
-            timer.Tick += Scan;
-            Scan(null, EventArgs.Empty);
         }
 
         private void CreateWindow()
@@ -110,7 +57,15 @@ namespace RareOrganizer
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 window = (Window)XamlReader.Load(stream);
             app.MainWindow = window;
-            window.Closed += (sender, args) => window = null;
+            window.Closed += (sender, args) =>
+            {
+                quitting = true;
+                window = null;
+            };
+            window.StateChanged += (sender, args) =>
+            {
+                if (window.WindowState == WindowState.Minimized && !updating) window.Close();
+            };
             window.SourceInitialized += (sender, args) =>
             {
                 IntPtr handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
@@ -140,25 +95,6 @@ namespace RareOrganizer
         private T Control<T>(string name) where T : class
         {
             return (T)window.FindName(name);
-        }
-
-        private void ShowWindow()
-        {
-            if (quitting) return;
-            if (window == null) CreateWindow();
-            window.Show();
-            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-            window.Activate();
-        }
-
-        private void Quit()
-        {
-            quitting = true;
-            timer.Stop();
-            foreach (var location in settings.Locations)
-                if (location.Watch != null) location.Watch.Stop();
-            tray.Visible = false;
-            app.Shutdown();
         }
 
         private void SetStartup(CheckBox startup)
@@ -203,15 +139,12 @@ namespace RareOrganizer
 
         private void QueueExisting()
         {
-            int count = settings.Locations.Count(item => item.Watch != null);
-            if (count == 0) return;
+            if (!settings.Locations.Any(item => item.Enabled)) return;
             if (MessageBox.Show(window,
                 "Move the files already in the selected folders into category subfolders?", "Sort existing files",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            foreach (var location in settings.Locations)
-                if (location.Watch != null) location.Watch.QueueExisting();
-            Footer.Text = "Existing files queued in the selected folders.";
-            Scan(null, EventArgs.Empty);
+            Footer.Text = Worker.Send(Worker.SortExisting) ? "Existing files queued in the selected folders."
+                : "The background organizer is unavailable.";
         }
 
         private void Save()
@@ -224,74 +157,14 @@ namespace RareOrganizer
                     hadSettingsError = false;
                 }
                 settings.Save();
+                if (!Worker.Send(Worker.Reload))
+                    StartWorker();
                 Footer.Text = "Closing this window keeps sorting in the system tray.";
             }
             catch (Exception error)
             {
                 Footer.Text = "Settings couldn't be saved.";
                 ReportError("Couldn't save settings: " + error.Message);
-            }
-        }
-
-        private void Wake()
-        {
-            if (Interlocked.Exchange(ref scanPosted, 1) != 0) return;
-            app.Dispatcher.BeginInvoke(new Action(() =>
-            {
-                Interlocked.Exchange(ref scanPosted, 0);
-                if (quitting) return;
-                if (scanning) scanRequested = true;
-                else if (!timer.IsEnabled || timer.Interval.TotalMilliseconds > 350)
-                {
-                    timer.Interval = TimeSpan.FromMilliseconds(350);
-                    timer.Start();
-                }
-            }), DispatcherPriority.Background);
-        }
-
-        private async void Scan(object sender, EventArgs args)
-        {
-            if (quitting) return;
-            if (scanning)
-            {
-                scanRequested = true;
-                return;
-            }
-            timer.Stop();
-            Watch[] watches = settings.Locations.Where(item => item.Watch != null).Select(item => item.Watch).ToArray();
-            if (watches.Length == 0) return;
-            scanning = true;
-            int retry = 0;
-            try
-            {
-                var errors = new List<string>();
-                await Task.Run(() =>
-                {
-                    foreach (var watch in watches)
-                    {
-                        bool listening = watch.Listen(Wake);
-                        Organizer.Scan(watch, clock.ElapsedMilliseconds, errors.Add);
-                        if (watch.ScanError != null) watch.ResetListener();
-                        if (watch.Entries.Values.Any(entry => entry.Pending)) retry = 1500;
-                        else if ((!listening || watch.ScanError != null) && retry == 0) retry = 10000;
-                    }
-                });
-                if (!quitting)
-                    foreach (var message in errors) ReportError(message);
-            }
-            catch (Exception error)
-            {
-                if (!quitting) ReportError("Couldn't scan folders: " + error.Message);
-                retry = 10000;
-            }
-            finally { scanning = false; }
-
-            if (quitting) return;
-            if (scanRequested || retry > 0)
-            {
-                timer.Interval = TimeSpan.FromMilliseconds(scanRequested ? 350 : retry);
-                scanRequested = false;
-                timer.Start();
             }
         }
 
@@ -315,16 +188,8 @@ namespace RareOrganizer
             toggle.Click += (sender, args) =>
             {
                 location.Enabled = toggle.IsChecked == true;
-                if (location.Enabled)
-                    location.Watch = new Watch(location.Root);
-                else
-                {
-                    location.Watch.Stop();
-                    location.Watch = null;
-                }
                 Save();
                 UpdateStatus();
-                Scan(null, EventArgs.Empty);
             };
             DockPanel.SetDock(toggle, Dock.Right);
             row.Children.Add(toggle);
@@ -336,7 +201,6 @@ namespace RareOrganizer
                 AutomationProperties.SetName(remove, "Remove " + location.Name);
                 remove.Click += (sender, args) =>
                 {
-                    if (location.Watch != null) location.Watch.Stop();
                     settings.Locations.Remove(location);
                     Save();
                     RefreshFolders();
@@ -406,8 +270,14 @@ namespace RareOrganizer
                     using (var package = await Task.Run(() => new Updates.Package(release)))
                     {
                         if (quitting) return;
-                        package.Launch();
-                        Quit();
+                        Worker.StopForUpdate();
+                        try { package.Launch(); }
+                        catch
+                        {
+                            StartWorker();
+                            throw;
+                        }
+                        window.Close();
                     }
                 }
             }
@@ -425,6 +295,11 @@ namespace RareOrganizer
         private static Brush Brush(byte level)
         {
             return new SolidColorBrush(Color.FromRgb(level, level, level));
+        }
+
+        private static void StartWorker()
+        {
+            using (Process.Start(new ProcessStartInfo(Worker.Executable, "--background") { UseShellExecute = false })) { }
         }
 
     }

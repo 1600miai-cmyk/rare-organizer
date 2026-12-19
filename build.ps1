@@ -11,8 +11,6 @@ New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $exe = Join-Path (Resolve-Path -LiteralPath $OutputDirectory).Path 'RareOrganizer.exe'
 $source = Join-Path $PSScriptRoot 'src'
 $refs = @(
-    'System.Drawing.dll'
-    'System.Windows.Forms.dll'
     'System.Web.Extensions.dll'
     'System.Xaml.dll'
     'WPF\WindowsBase.dll'

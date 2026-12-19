@@ -9,7 +9,7 @@ Rare Organizer trie les nouveaux fichiers dans les sous-dossiers des emplacement
 3. Dépose ou télécharge des fichiers. Après quelques secondes de stabilité, chaque fichier rejoint un sous-dossier de son emplacement d’origine.
 4. Décoche un emplacement pour arrêter son tri. **Sort existing files** applique le tri aux fichiers déjà présents dans les emplacements actifs.
 
-Fermer la fenêtre laisse l’app dans la zone de notification. **Start with Windows** démarre l’app en arrière-plan à l’ouverture de la session. Utilise **Quit** dans le menu de l’icône pour l’arrêter.
+Fermer ou réduire la fenêtre libère le processus de l’interface. Le moteur de tri continue dans la zone de notification. **Start with Windows** démarre le moteur à l’ouverture de la session. Utilise **Quit** dans le menu de l’icône pour l’arrêter.
 
 **Check for updates** vérifie les releases de `1600miai-cmyk/rare-organizer`. Quand une version est proposée, **Install v…** vérifie la taille et le SHA-256 de l’installeur GitHub avant de l’exécuter. L’app installée se rouvre ensuite avec tes réglages.
 
@@ -30,7 +30,7 @@ L’app réutilise les sous-dossiers existants et renomme les doublons avec un s
 
 ## Compilation
 
-Sous Windows, `.\build.ps1` produit `bin\RareOrganizer.exe` avec le compilateur du .NET Framework. Le programme utilise les notifications de fichiers de Windows et charge la fenêtre à la demande.
+Sous Windows, `.\build.ps1` produit `bin\RareOrganizer.exe` avec le compilateur du .NET Framework. Le moteur utilise les notifications de fichiers et la zone de notification Win32. Quand on ouvre la fenêtre, le même exécutable lance l’interface WPF dans un processus distinct. Le moteur reste actif quand l’interface se ferme.
 
 `.\build-installer.ps1 -Compiler C:\chemin\vers\makensis.exe -LauncherSource C:\chemin\vers\rare-launcher` produit l’installeur avec la fenêtre commune Rare et `SHA256SUMS.txt` dans `bin`. L’installeur et le désinstalleur acceptent `/S` et fonctionnent avec les droits de l’utilisateur.
 

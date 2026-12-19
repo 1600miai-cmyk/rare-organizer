@@ -12,7 +12,6 @@ namespace RareOrganizer
         public string Root { get; set; }
         public bool Enabled { get; set; }
         public bool Custom { get; set; }
-        internal Watch Watch;
     }
 
     public sealed class Settings
