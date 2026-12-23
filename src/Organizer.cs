@@ -57,8 +57,8 @@ namespace RareOrganizer
                     notifier = new FileSystemWatcher(Root);
                     notifier.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
                     notifier.Created += (sender, args) => RecordChange(args.Name, wake);
-                    notifier.Deleted += (sender, args) => wake();
-                    notifier.Changed += (sender, args) => RecordChange(args.Name, wake);
+                    notifier.Deleted += (sender, args) => { if (Organizer.IsPartial(args.Name)) wake(); };
+                    notifier.Changed += (sender, args) => { if (!Organizer.IsPartial(args.Name)) RecordChange(args.Name, wake); };
                     notifier.Renamed += (sender, args) => RecordChange(args.Name, wake);
                     notifier.Error += (sender, args) =>
                     {
@@ -105,6 +105,16 @@ namespace RareOrganizer
         {
             lock (Gate) IncludeExisting = true;
         }
+
+        // Milliseconds until a scan can move something, or 0 when only a file-system event can change that.
+        internal int RetryDelay(long now)
+        {
+            long delay = Int64.MaxValue;
+            foreach (var entry in Entries.Values)
+                if (entry.IsModel ? ModelRetry : entry.Pending && !entry.WaitingForDownload)
+                    delay = Math.Min(delay, entry.RetryDelay(now));
+            return delay == Int64.MaxValue ? 0 : (int)delay;
+        }
     }
 
     internal sealed class Entry
@@ -133,11 +143,21 @@ namespace RareOrganizer
         {
             return file.Exists && Length == file.Length && Modified == file.LastWriteTimeUtc && Created == file.CreationTimeUtc;
         }
+
+        // A settling file is due when it has settled. One still in use is retried less and less often.
+        internal long RetryDelay(long now)
+        {
+            long age = now - StableSince;
+            if (age < Organizer.SettleMilliseconds) return Organizer.SettleMilliseconds - age;
+            return Math.Max(Organizer.FirstRetryMilliseconds, Math.Min(age / 4, Organizer.LastRetryMilliseconds));
+        }
     }
 
     internal static class Organizer
     {
         internal const int SettleMilliseconds = 4500;
+        internal const int FirstRetryMilliseconds = 1500;
+        internal const int LastRetryMilliseconds = 10000;
         private const FileAttributes Excluded = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint;
         private static readonly Dictionary<string, string> Categories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> PartialExtensions = new HashSet<string>(
@@ -188,6 +208,13 @@ namespace RareOrganizer
             }
 
             return extension.Length == 0 ? "Sans extension" : extension;
+        }
+
+        // Path.GetExtension throws on names Windows itself accepts, which would end the process from a watcher event.
+        internal static bool IsPartial(string name)
+        {
+            int dot = name == null ? -1 : name.LastIndexOf('.');
+            return dot >= 0 && PartialExtensions.Contains(name.Substring(dot));
         }
 
         internal static bool IsSortable(FileInfo file)

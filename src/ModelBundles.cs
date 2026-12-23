@@ -71,28 +71,20 @@ namespace RareOrganizer
             // An OBJ still being written may reference a material needed by a complete model.
             if (retry) return true;
 
-            while (models.Count != 0)
+            var users = models.SelectMany(model => model.Materials, (model, name) => new { model, name })
+                .ToLookup(use => use.name, use => use.model, Names);
+            var grouped = new HashSet<Model>();
+            foreach (var first in models)
             {
-                var first = models[0];
-                models.RemoveAt(0);
-                var group = new List<FileInfo> { first.File };
-                var libraries = new HashSet<string>(first.Materials, Names);
-                for (int index = 0; index < models.Count;)
-                {
-                    if (!models[index].Materials.Any(libraries.Contains))
-                    {
-                        index++;
-                        continue;
-                    }
-
-                    group.Add(models[index].File);
-                    libraries.UnionWith(models[index].Materials);
-                    models.RemoveAt(index);
-                    index = 0;
-                }
+                if (!grouped.Add(first)) continue;
+                var members = new List<Model> { first };
+                var libraries = new HashSet<string>(Names);
+                for (int index = 0; index < members.Count; index++)
+                    foreach (string name in members[index].Materials)
+                        if (libraries.Add(name)) members.AddRange(users[name].Where(grouped.Add));
 
                 if (!libraries.All(materials.ContainsKey)) continue;
-                group.AddRange(libraries.Select(name => materials[name]));
+                var group = members.Select(model => model.File).Concat(libraries.Select(name => materials[name])).ToList();
                 if (!group.Any(file => entries[file.Name].Pending)) continue;
                 if (group.Any(file => now - entries[file.Name].StableSince < Organizer.SettleMilliseconds))
                 {
@@ -114,7 +106,7 @@ namespace RareOrganizer
         {
             var names = new HashSet<string>(Names);
             var token = new Regex(@"\G\s*(?:""([^""]+)""|(.+?\.mtl))(?=\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            using (var reader = new StreamReader(input, System.Text.Encoding.UTF8, true, 4096, true))
+            using (var reader = new StreamReader(input, System.Text.Encoding.UTF8, true, 16384, true))
             {
                 string line;
                 while ((line = reader.ReadLine()) != null)

@@ -219,17 +219,15 @@ namespace RareOrganizer
             try
             {
                 bool listening = watch.Listen(() => Wake(watch));
-                Organizer.Scan(watch, clock.ElapsedMilliseconds, message => Trace.WriteLine(message));
+                long now = clock.ElapsedMilliseconds;
+                Organizer.Scan(watch, now, message => Trace.WriteLine(message));
                 if (watch.ScanError != null) watch.ResetListener();
-                if (!listening || watch.ScanError != null) return 10000;
-                if (watch.ModelRetry || watch.Entries.Values.Any(entry => entry.Pending && !entry.IsModel && !entry.WaitingForDownload))
-                    return 1500;
-                return 0;
+                return listening && watch.ScanError == null ? watch.RetryDelay(now) : Organizer.LastRetryMilliseconds;
             }
             catch (Exception error)
             {
                 Trace.WriteLine("Couldn't scan Rare Organizer folders: " + error.Message);
-                return 10000;
+                return Organizer.LastRetryMilliseconds;
             }
         }
 

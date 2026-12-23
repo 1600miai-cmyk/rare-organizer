@@ -23,7 +23,13 @@ internal static class Tests
             string eventsRoot = Path.Combine(root, "watcher");
             Directory.CreateDirectory(eventsRoot);
             var eventsWatch = new Watch(eventsRoot);
+            string partial = Path.Combine(eventsRoot, "video.mp4.part");
+            File.WriteAllText(partial, "started");
             Require(eventsWatch.Listen(() => changed.Set()), "Windows watcher starts");
+            File.AppendAllText(partial, "progress");
+            Require(!changed.WaitOne(500), "a download in progress does not wake the app");
+            File.Delete(partial);
+            Require(changed.WaitOne(2000), "the end of a download wakes the app");
             File.WriteAllText(Path.Combine(eventsRoot, "signal.txt"), "event");
             Require(changed.WaitOne(2000), "Windows reports file changes");
             eventsWatch.Stop();
@@ -48,10 +54,13 @@ internal static class Tests
             using (File.Open(locked, FileMode.Create, FileAccess.Write, FileShare.Read))
             {
                 Organizer.Scan(watch, 100, activity.Add);
+                Require(watch.RetryDelay(100) == 4500, "the next scan is due when the new files have settled");
                 Organizer.Scan(watch, 4500, activity.Add);
                 Require(File.Exists(Path.Combine(root, "new.png")), "waits for a stable file");
                 Organizer.Scan(watch, 4900, activity.Add);
                 Require(File.Exists(locked), "does not move an open writer");
+                Require(watch.RetryDelay(4900) == 1500 && watch.RetryDelay(20100) == 5000 && watch.RetryDelay(9000000) == 10000,
+                    "a file in use is retried less and less often");
                 Require(File.Exists(Path.Combine(root, "firefox.pdf")), "does not move Firefox placeholder");
             }
 
@@ -68,6 +77,7 @@ internal static class Tests
             Organizer.Scan(watch, 6500, activity.Add);
             Organizer.Scan(watch, 12000, activity.Add);
             Require(!File.Exists(locked), "retries when a writer releases the file");
+            Require(watch.RetryDelay(12000) == 0, "nothing is scheduled once everything is sorted");
             Require(Directory.GetFiles(root, "video.mp4", SearchOption.AllDirectories).Length == 1 &&
                 !File.Exists(Path.Combine(root, "video.mp4")), "sorts after download rename");
 
