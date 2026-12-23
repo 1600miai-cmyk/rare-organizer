@@ -59,7 +59,7 @@ internal static class Tests
                 Require(File.Exists(Path.Combine(root, "new.png")), "waits for a stable file");
                 Organizer.Scan(watch, 4900, activity.Add);
                 Require(File.Exists(locked), "does not move an open writer");
-                Require(watch.RetryDelay(4900) == 1500 && watch.RetryDelay(20100) == 5000 && watch.RetryDelay(9000000) == 10000,
+                Require(watch.RetryDelay(4900) == 1500 && watch.RetryDelay(10100) == 2500 && watch.RetryDelay(9000000) == 3000,
                     "a file in use is retried less and less often");
                 Require(File.Exists(Path.Combine(root, "firefox.pdf")), "does not move Firefox placeholder");
             }

@@ -158,7 +158,8 @@ namespace RareOrganizer
     {
         internal const int SettleMilliseconds = 4500;
         internal const int FirstRetryMilliseconds = 1500;
-        internal const int LastRetryMilliseconds = 10000;
+        internal const int LastRetryMilliseconds = 3000;
+        internal const int UnavailableFolderMilliseconds = 10000;
         private const FileAttributes Excluded = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint;
         private static readonly Dictionary<string, string> Categories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<string> PartialExtensions = new HashSet<string>(

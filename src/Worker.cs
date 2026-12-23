@@ -221,12 +221,12 @@ namespace RareOrganizer
                 long now = clock.ElapsedMilliseconds;
                 Organizer.Scan(watch, now, message => Trace.WriteLine(message));
                 if (watch.ScanError != null) watch.ResetListener();
-                return listening && watch.ScanError == null ? watch.RetryDelay(now) : Organizer.LastRetryMilliseconds;
+                return listening && watch.ScanError == null ? watch.RetryDelay(now) : Organizer.UnavailableFolderMilliseconds;
             }
             catch (Exception error)
             {
                 Trace.WriteLine("Couldn't scan Rare Organizer folders: " + error.Message);
-                return Organizer.LastRetryMilliseconds;
+                return Organizer.UnavailableFolderMilliseconds;
             }
         }
 
