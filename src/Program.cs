@@ -16,8 +16,8 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Rare Organizer")]
 [assembly: AssemblyDescription("Sort new files automatically.")]
 [assembly: AssemblyProduct("Rare Organizer")]
-[assembly: AssemblyVersion("1.3.3.0")]
-[assembly: AssemblyFileVersion("1.3.3.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 namespace RareOrganizer
 {
