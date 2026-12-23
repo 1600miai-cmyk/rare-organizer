@@ -26,6 +26,6 @@ $inputs = @(
     "/resource:$(Join-Path $source 'Main.xaml'),Main.xaml"
 )
 $inputs += Get-ChildItem -LiteralPath $source -Filter '*.cs' -File | ForEach-Object FullName
-& $compiler /nologo /codepage:65001 /optimize+ /platform:anycpu /target:winexe "/out:$exe" $refs $inputs
+& $compiler /nologo /codepage:65001 /define:TRACE /optimize+ /platform:anycpu /target:winexe "/out:$exe" $refs $inputs
 if ($LASTEXITCODE) { throw 'Rare Organizer compilation failed.' }
 Get-Item -LiteralPath $exe
