@@ -51,7 +51,6 @@ namespace RareOrganizer
                 hadSettingsError = true;
                 ReportError("Couldn't load settings: " + error.Message);
             }
-
         }
 
         private void CreateWindow()
@@ -438,6 +437,5 @@ namespace RareOrganizer
         {
             using (Process.Start(new ProcessStartInfo(Worker.Executable, "--background") { UseShellExecute = false })) { }
         }
-
     }
 }

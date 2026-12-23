@@ -167,12 +167,7 @@ namespace RareOrganizer
                 lock (watch.Gate)
                 {
                     if (!watch.Enabled) return false;
-                    string folder = Path.Combine(watch.Root, Category);
-                    Directory.CreateDirectory(folder);
-                    if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("The model destination is a link.");
-
-                    PublishPack(group, folder, leases);
+                    PublishPack(group, Organizer.DestinationFolder(watch.Root, Category), leases);
                     return true;
                 }
             }

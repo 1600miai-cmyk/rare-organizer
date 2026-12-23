@@ -36,6 +36,7 @@ namespace RareOrganizer
         private const uint Exit = Tray + 4;
         internal static readonly string Executable = Assembly.GetExecutingAssembly().Location;
 
+        private readonly Func<HashSet<string>> enabledRoots;
         private readonly object gate = new object();
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Dictionary<string, Watch> watches = new Dictionary<string, Watch>(StringComparer.OrdinalIgnoreCase);
@@ -72,8 +73,6 @@ namespace RareOrganizer
                 }
             }
         }
-
-        private readonly Func<HashSet<string>> enabledRoots;
 
         internal Worker(Func<HashSet<string>> enabledRoots)
         {

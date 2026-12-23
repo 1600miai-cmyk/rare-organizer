@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace RareOrganizer
 {
@@ -186,28 +187,25 @@ namespace RareOrganizer
 
         private static bool IsInstallerToken(string value)
         {
-            return value == "setup" || value == "installer" || value == "install"
+            return value == "install" || value == "webinstall"
                 || value.StartsWith("setup", StringComparison.Ordinal)
                 || value.EndsWith("setup", StringComparison.Ordinal)
-                || value.EndsWith("installer", StringComparison.Ordinal)
-                || value == "webinstall" || value == "webinstaller";
+                || value.EndsWith("installer", StringComparison.Ordinal);
         }
 
-        internal static string Category(string name, string description = "")
+        internal static string Category(string name, string description)
         {
             string extension = Path.GetExtension(name).ToLowerInvariant();
-            if (extension.Length == name.Length) return "Sans extension";
+            if (extension.Length == 0 || extension.Length == name.Length) return "Sans extension";
             string mapped;
             if (Categories.TryGetValue(extension, out mapped)) return mapped;
             if (extension == ".exe")
             {
-                var tokens = System.Text.RegularExpressions.Regex.Matches(
-                    (Path.GetFileNameWithoutExtension(name) + " " + description).ToLowerInvariant(), "[a-z]+");
-                return tokens.Cast<System.Text.RegularExpressions.Match>().Any(token => IsInstallerToken(token.Value))
-                    ? "Installeur" : ".exe";
+                var tokens = Regex.Matches((Path.GetFileNameWithoutExtension(name) + " " + description).ToLowerInvariant(), "[a-z]+");
+                return tokens.Cast<Match>().Any(token => IsInstallerToken(token.Value)) ? "Installeur" : ".exe";
             }
 
-            return extension.Length == 0 ? "Sans extension" : extension;
+            return extension;
         }
 
         // Path.GetExtension throws on names Windows itself accepts, which would end the process from a watcher event.
@@ -329,14 +327,10 @@ namespace RareOrganizer
                     }
 
                     string category = Category(file.Name, description);
-                    string folder = Path.Combine(watch.Root, category);
                     lock (watch.Gate)
                     {
                         if (!watch.Enabled) return false;
-                        Directory.CreateDirectory(folder);
-                        if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
-                            throw new IOException("The destination is a link.");
-                        MoveWithoutReplacing(file, folder);
+                        MoveWithoutReplacing(file, DestinationFolder(watch.Root, category));
                         return true;
                     }
                 }
@@ -353,6 +347,18 @@ namespace RareOrganizer
             }
 
             return false;
+        }
+
+        internal static string DestinationFolder(string root, string category)
+        {
+            var folder = new DirectoryInfo(Path.Combine(root, category));
+            if (!folder.Exists)
+            {
+                folder.Create();
+                folder.Refresh();
+            }
+            if ((folder.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("The destination is a link.");
+            return folder.FullName;
         }
 
         internal static void ReportError(FileInfo file, Entry entry, Exception error, Action<string> log)

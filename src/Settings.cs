@@ -21,6 +21,7 @@ namespace RareOrganizer
 
         private static readonly string DirectoryPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rare Organizer");
+        private static readonly string FilePath = Path.Combine(DirectoryPath, "settings.json");
 
         internal static Settings Load()
         {
@@ -40,10 +41,9 @@ namespace RareOrganizer
 
         private static List<Location> ReadSaved()
         {
-            string file = Path.Combine(DirectoryPath, "settings.json");
-            if (!File.Exists(file)) return new List<Location>();
+            if (!File.Exists(FilePath)) return new List<Location>();
             Settings settings;
-            using (var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            using (var input = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             using (var reader = new StreamReader(input))
                 settings = new JavaScriptSerializer().Deserialize<Settings>(reader.ReadToEnd());
             if (settings == null) throw new InvalidDataException("Settings file is empty.");
@@ -75,13 +75,12 @@ namespace RareOrganizer
         internal void Save()
         {
             Directory.CreateDirectory(DirectoryPath);
-            string file = Path.Combine(DirectoryPath, "settings.json");
-            string temporary = file + "." + Guid.NewGuid().ToString("N") + ".new";
+            string temporary = FilePath + "." + Guid.NewGuid().ToString("N") + ".new";
             try
             {
                 File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(this));
-                if (File.Exists(file)) File.Replace(temporary, file, null);
-                else File.Move(temporary, file);
+                if (File.Exists(FilePath)) File.Replace(temporary, FilePath, null);
+                else File.Move(temporary, FilePath);
             }
             finally
             {
@@ -98,8 +97,7 @@ namespace RareOrganizer
 
         internal void BackupUnreadableFile()
         {
-            string file = Path.Combine(DirectoryPath, "settings.json");
-            if (File.Exists(file)) File.Copy(file, file + ".backup-" + DateTime.Now.ToString("yyyyMMddHHmmssfff"));
+            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".backup-" + DateTime.Now.ToString("yyyyMMddHHmmssfff"));
         }
 
         internal static bool SamePath(string left, string right)
